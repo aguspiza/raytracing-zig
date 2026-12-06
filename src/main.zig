@@ -257,9 +257,12 @@ fn buildScene() void {
 const Hit = struct { i: isize, t: f32 };
 
 // The nearest sphere in (0.01, FAR): its index (-1 on a miss) and t. Same
-// arithmetic as raytracing-c, in two passes. The first has no branches, so
-// LLVM vectorizes it: qb and disc for every sphere. The second only takes the
-// sqrt of the few with disc > 0.
+// arithmetic as raytracing-c, in two passes. The first has no branches: qb and
+// disc for every sphere. It walks the six arrays as slices in one `for`, which
+// LLVM vectorizes across spheres; indexing them with `for (0..total) |i|` made
+// it pack two coordinates of one sphere per register instead (SLP), about 2.7
+// times slower than gcc. The second pass only takes the sqrt of the few with
+// disc > 0.
 fn hit(r: Ray) Hit {
     var qbs: [MAX_SPHERES]f32 = undefined;
     var discs: [MAX_SPHERES]f32 = undefined;
@@ -267,14 +270,14 @@ fn hit(r: Ray) Hit {
     const b = r.b;
     const qa = dot(b, b);
     const total = count;
-    for (0..total) |i| {
-        const cx = a.x - ox[i];
-        const cy = a.y - oy[i];
-        const cz = a.z - oz[i];
+    for (ox[0..total], oy[0..total], oz[0..total], rr[0..total], qbs[0..total], discs[0..total]) |sx, sy, sz, r2, *qbo, *disco| {
+        const cx = a.x - sx;
+        const cy = a.y - sy;
+        const cz = a.z - sz;
         const qb = cx * b.x + cy * b.y + cz * b.z;
-        const qc = cx * cx + cy * cy + cz * cz - rr[i];
-        qbs[i] = qb;
-        discs[i] = qb * qb - qa * qc;
+        const qc = cx * cx + cy * cy + cz * cz - r2;
+        qbo.* = qb;
+        disco.* = qb * qb - qa * qc;
     }
     var closest = FAR;
     var best: isize = -1;
