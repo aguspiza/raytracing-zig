@@ -1,0 +1,34 @@
+name: ci
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Zig version
+        run: zig version
+
+      - name: Test (sha256 of ray.tga)
+        shell: bash
+        run: ./test.sh
+
+      - name: Checkout raytracing-c
+        uses: actions/checkout@v4
+        with:
+          repository: aguspiza/raytracing-c
+          path: raytracing-c
+
+      - name: Benchmark against C
+        shell: bash
+        run: |
+          mv raytracing-c ../raytracing-c
+          ./bench.sh | tee -a "$GITHUB_STEP_SUMMARY"
