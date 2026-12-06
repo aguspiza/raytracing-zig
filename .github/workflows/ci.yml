@@ -70,6 +70,7 @@ jobs:
           zig build-exe src/main.zig -O ReleaseFast -mcpu=native -lc -fno-emit-bin -femit-llvm-ir=ray.ll
           echo "strictfp: $(grep -c strictfp ray.ll), constrained: $(grep -c 'llvm.experimental.constrained' ray.ll)"
           grep -n -m3 'attributes #' ray.ll | cut -c1-400
+          awk '/^define .*main\.hit\(/,/^}/' ray.ll | grep -E "fsub|fmul|fadd|load|define|<" | head -40
           opt=$(ls /usr/bin/opt-* /usr/lib/llvm-*/bin/opt 2>/dev/null | sort -V | tail -1 || true)
           echo "opt: $opt"
           if [[ -n $opt ]]; then
