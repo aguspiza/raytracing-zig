@@ -65,7 +65,16 @@ jobs:
             /usr/bin/time -f "zig -mcpu=$cpu: %e s" ./ray-$cpu 4 --threads 1 >/dev/null
           done
           /usr/bin/time -f "gcc -march=native: %e s" ./ray-c 4 --threads 1 >/dev/null
-          awk '/<main\.hit>:/,/^$/' ray.asm | head -120
+          # Why LLVM's loop vectorizer leaves the hit test alone: Zig's IR, and
+          # the vectorizer's remarks on it.
+          zig build-exe src/main.zig -O ReleaseFast -mcpu=native -lc -fno-emit-bin -femit-llvm-ir=ray.ll
+          echo "strictfp: $(grep -c strictfp ray.ll), constrained: $(grep -c 'llvm.experimental.constrained' ray.ll)"
+          grep -n -m3 'attributes #' ray.ll | cut -c1-400
+          opt=$(ls /usr/bin/opt-* /usr/lib/llvm-*/bin/opt 2>/dev/null | sort -V | tail -1 || true)
+          echo "opt: $opt"
+          if [[ -n $opt ]]; then
+            $opt -O3 -mcpu=native -pass-remarks-missed=loop-vectorize -pass-remarks-analysis=loop-vectorize ray.ll -o /dev/null 2>&1 | grep -i -E "main.zig:2[67][0-9]" | head -20
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
