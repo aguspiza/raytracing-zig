@@ -80,4 +80,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: asm
-          path: "*.asm"
+          path: |
+            *.asm
+            ray.ll
