@@ -32,3 +32,42 @@ jobs:
         run: |
           mv raytracing-c ../raytracing-c
           ./bench.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Why slower than C: the hit test's machine code (is its first pass
+  # vectorized?) and the time with other CPU targets, against gcc's.
+  asm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Checkout raytracing-c
+        uses: actions/checkout@v4
+        with:
+          repository: aguspiza/raytracing-c
+          path: raytracing-c
+
+      - name: Disassembly and timings
+        shell: bash
+        run: |
+          zig build-exe src/main.zig -O ReleaseFast -mcpu=native -lc -femit-bin=ray
+          gcc -O3 -march=native -ffp-contract=off raytracing-c/main.c -o ray-c -lm
+          for exe in ray ray-c; do
+            objdump -d --no-show-raw-insn -M intel $exe > $exe.asm
+            echo "$exe: $(grep -c ymm $exe.asm) ymm, $(grep -c xmm $exe.asm) xmm, $(grep -c -E 'vsqrtss|sqrtss' $exe.asm) sqrtss, $(grep -c -E 'call.*(powf|tanf)' $exe.asm) libm calls"
+          done
+          nm ray | grep -i -E ' t .*(hit|color|render)' || true
+          for cpu in native x86_64_v3 baseline; do
+            zig build-exe src/main.zig -O ReleaseFast -mcpu=$cpu -lc -femit-bin=ray-$cpu
+            /usr/bin/time -f "zig -mcpu=$cpu: %e s" ./ray-$cpu 4 --threads 1 >/dev/null
+          done
+          /usr/bin/time -f "gcc -march=native: %e s" ./ray-c 4 --threads 1 >/dev/null
+          awk '/<main\.hit>:/,/^$/' ray.asm | head -120
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asm
+          path: "*.asm"
