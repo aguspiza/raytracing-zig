@@ -270,11 +270,17 @@ fn hit(r: Ray) Hit {
     const b = r.b;
     const qa = dot(b, b);
     const total = count;
+    const ax = a.x;
+    const ay = a.y;
+    const az = a.z;
+    const bx = b.x;
+    const by = b.y;
+    const bz = b.z;
     for (ox[0..total], oy[0..total], oz[0..total], rr[0..total], qbs[0..total], discs[0..total]) |sx, sy, sz, r2, *qbo, *disco| {
-        const cx = a.x - sx;
-        const cy = a.y - sy;
-        const cz = a.z - sz;
-        const qb = cx * b.x + cy * b.y + cz * b.z;
+        const cx = ax - sx;
+        const cy = ay - sy;
+        const cz = az - sz;
+        const qb = cx * bx + cy * by + cz * bz;
         const qc = cx * cx + cy * cy + cz * cz - r2;
         qbo.* = qb;
         disco.* = qb * qb - qa * qc;
