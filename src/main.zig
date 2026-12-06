@@ -258,11 +258,12 @@ const Hit = struct { i: isize, t: f32 };
 
 // The nearest sphere in (0.01, FAR): its index (-1 on a miss) and t. Same
 // arithmetic as raytracing-c, in two passes. The first has no branches: qb and
-// disc for every sphere. It walks the six arrays as slices in one `for`, which
-// LLVM vectorizes across spheres; indexing them with `for (0..total) |i|` made
-// it pack two coordinates of one sphere per register instead (SLP), about 2.7
-// times slower than gcc. The second pass only takes the sqrt of the few with
-// disc > 0.
+// disc for every sphere, walking the six arrays as slices in one `for`. gcc
+// vectorizes this loop across spheres (8 per AVX instruction); with Zig 0.17.1
+// LLVM does not: it packs two coordinates of one sphere per SSE register (SLP)
+// instead, whether the loop indexes the arrays or walks slices, and the port is
+// about 2.7 times slower than C (see the README). The second pass only takes the
+// sqrt of the few with disc > 0.
 fn hit(r: Ray) Hit {
     var qbs: [MAX_SPHERES]f32 = undefined;
     var discs: [MAX_SPHERES]f32 = undefined;
@@ -270,17 +271,11 @@ fn hit(r: Ray) Hit {
     const b = r.b;
     const qa = dot(b, b);
     const total = count;
-    const ax = a.x;
-    const ay = a.y;
-    const az = a.z;
-    const bx = b.x;
-    const by = b.y;
-    const bz = b.z;
     for (ox[0..total], oy[0..total], oz[0..total], rr[0..total], qbs[0..total], discs[0..total]) |sx, sy, sz, r2, *qbo, *disco| {
-        const cx = ax - sx;
-        const cy = ay - sy;
-        const cz = az - sz;
-        const qb = cx * bx + cy * by + cz * bz;
+        const cx = a.x - sx;
+        const cy = a.y - sy;
+        const cz = a.z - sz;
+        const qb = cx * b.x + cy * b.y + cz * b.z;
         const qc = cx * cx + cy * cy + cz * cz - r2;
         qbo.* = qb;
         disco.* = qb * qb - qa * qc;
