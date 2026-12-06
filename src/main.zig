@@ -195,7 +195,7 @@ inline fn camRay(c: *const Cam, pu: f32, pv: f32, d: V3) Ray {
 // -----
 // Plain global arrays, written once before the threads start.
 
-var n: usize = 0;
+var count: usize = 0;
 var ox: [MAX_SPHERES]f32 = undefined; // hot loop
 var oy: [MAX_SPHERES]f32 = undefined;
 var oz: [MAX_SPHERES]f32 = undefined;
@@ -204,13 +204,13 @@ var rad: [MAX_SPHERES]f32 = undefined;
 var mats: [MAX_SPHERES]Mat = undefined;
 
 fn addSphere(o: V3, r: f32, m: Mat) void {
-    ox[n] = o.x;
-    oy[n] = o.y;
-    oz[n] = o.z;
-    rr[n] = r * r;
-    rad[n] = r;
-    mats[n] = m;
-    n += 1;
+    ox[count] = o.x;
+    oy[count] = o.y;
+    oz[count] = o.z;
+    rr[count] = r * r;
+    rad[count] = r;
+    mats[count] = m;
+    count += 1;
 }
 
 fn mat(kind: Kind, albedo: V3, param: f32) Mat {
@@ -266,8 +266,8 @@ fn hit(r: Ray) Hit {
     const a = r.a;
     const b = r.b;
     const qa = dot(b, b);
-    const count = n;
-    for (0..count) |i| {
+    const total = count;
+    for (0..total) |i| {
         const cx = a.x - ox[i];
         const cy = a.y - oy[i];
         const cz = a.z - oz[i];
@@ -278,7 +278,7 @@ fn hit(r: Ray) Hit {
     }
     var closest = FAR;
     var best: isize = -1;
-    for (0..count) |i| {
+    for (0..total) |i| {
         const disc = discs[i];
         if (disc > 0.0) {
             const qb = qbs[i];
